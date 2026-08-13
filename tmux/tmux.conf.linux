@@ -1,0 +1,209 @@
+# ─────────────────────────────────────────────────────────────
+# tmux config — Linux / remote server
+#
+# Tuned for long-lived sessions on a remote box reached over ssh or mosh.
+# Prefix is Ctrl-s.
+#
+# REQUIRES: `stty -ixon` in your shell rc, or Ctrl-S freezes the terminal
+# (XOFF flow control) instead of acting as the prefix. Ctrl-Q unfreezes.
+#
+#     echo '[[ $- == *i* ]] && stty -ixon' >> ~/.bashrc
+#
+# Install: cp tmux.conf.linux ~/.tmux.conf && tmux source-file ~/.tmux.conf
+# ─────────────────────────────────────────────────────────────
+
+#############################
+########## Bindings
+#############################
+
+# Prefix on C-s. Comment these three lines out for the default C-b.
+unbind C-b
+set-option -g prefix C-s
+bind-key C-s send-prefix
+
+# Splits that inherit the current directory.
+unbind '"'
+unbind %
+bind | split-window -h -c "#{pane_current_path}"
+bind - split-window -v -c "#{pane_current_path}"
+bind c new-window -c "#{pane_current_path}"
+
+# Pane navigation, vim-style. -r = repeatable without re-pressing prefix.
+bind -r h select-pane -L
+bind -r j select-pane -D
+bind -r k select-pane -U
+bind -r l select-pane -R
+
+# Resize, also repeatable.
+bind -r H resize-pane -L 5
+bind -r J resize-pane -D 5
+bind -r K resize-pane -U 5
+bind -r L resize-pane -R 5
+
+# Window switching with no prefix.
+# Some terminals bind Shift+Arrow to text selection and will swallow these.
+# If they don't work, try M-Left / M-Right instead.
+bind -n S-Left  previous-window
+bind -n S-Right next-window
+
+# Reload config.
+unbind r
+bind r source-file ~/.tmux.conf \; display 'Reloaded tmux config'
+
+# Edit config in $EDITOR, reload on quit.
+unbind e
+bind e new-window -n 'tmux.conf' "sh -c '\${EDITOR:-vi} ~/.tmux.conf && tmux source ~/.tmux.conf'"
+
+# Toggle mouse mode.
+unbind m
+bind m set -g mouse \; display 'mouse: #{?mouse,on,off}'
+
+# Toggle synchronize-panes — type once, goes to every pane in the window.
+bind a set-window-option synchronize-panes \; display 'sync: #{?synchronize-panes,on,off}'
+
+# Search scrollback.
+bind / copy-mode \; send-key ?
+
+# Clear screen AND this pane's scrollback.
+bind y send-keys C-c \; send-keys "clear && tmux clear-history" Enter \; display 'Screen cleared'
+
+#############################
+########## Copy mode
+#############################
+
+set-window-option -g mode-keys vi
+
+bind -T copy-mode-vi v send -X begin-selection
+bind -T copy-mode-vi V send -X select-line
+bind -T copy-mode-vi r send -X rectangle-toggle
+
+# Clipboard via OSC 52. This is the right default on a remote/headless box:
+# it hands the text to YOUR terminal emulator over the connection, so it works
+# with no clipboard tool, no X server and no $DISPLAY on the remote side.
+# Requires a terminal that supports OSC 52 (most modern ones do; some need it
+# explicitly enabled).
+set -g set-clipboard on
+set -ag terminal-overrides ',*:Ms=\E]52;%p1%s;%p2%s\7'
+
+bind -T copy-mode-vi y send -X copy-selection-and-cancel
+bind -T copy-mode-vi MouseDragEnd1Pane send -X copy-selection-and-cancel
+
+# If you are running tmux on a LOCAL Linux desktop with a real clipboard,
+# uncomment whichever applies instead of relying on OSC 52:
+# bind -T copy-mode-vi y send -X copy-pipe-and-cancel "xclip -selection clipboard -in"   # X11
+# bind -T copy-mode-vi y send -X copy-pipe-and-cancel "wl-copy"                          # Wayland
+
+# NOTE: mosh below ~1.4 has poor OSC 52 passthrough, so yanking to the local
+# clipboard may not work over mosh. Universal fallback needing no config at
+# all: hold SHIFT while drag-selecting to bypass tmux and use the terminal's
+# own selection.
+
+#############################
+########## Settings
+#############################
+
+set -g default-terminal "screen-256color"
+set -sg escape-time 10          # without this, Esc lags in vim over ssh
+set -g focus-events on
+set -g status-interval 5
+set -g mouse on
+
+set -g base-index 1
+set -g pane-base-index 1
+set -g renumber-windows on
+
+set-window-option -g automatic-rename on
+set-option -g set-titles on
+
+# Generous but not reckless. Each pane holds its own buffer in memory, so
+# multiply by your typical pane count before raising this.
+set -g history-limit 500000
+
+# Flag background windows on output/bell; don't nag about the current one.
+# Handy for noticing a long job finished in another window.
+setw -g monitor-activity on
+setw -g monitor-bell on
+set  -g visual-activity off
+set  -g visual-bell off
+set  -g activity-action other
+set  -g bell-action other
+
+#############################
+########## Status line
+#############################
+# Gruvbox-ish. Delete this whole block for the plain default.
+
+set -g status on
+set -g status-left-length 30
+set -g status-right-length 150
+
+set -g status-style bg=colour237,fg=colour223
+setw -g window-status-style bg=colour214,fg=colour237
+setw -g window-status-activity-style bg=colour237,fg=colour248
+setw -g window-status-current-style bg=red,fg=colour237
+set -g pane-active-border-style fg=colour214
+set -g pane-border-style fg=colour239
+set -g message-style bg=colour239,fg=colour223
+set -g message-command-style bg=colour239,fg=colour223
+set -g display-panes-active-colour colour1
+set -g display-panes-colour colour237
+setw -g clock-mode-colour colour109
+setw -g window-status-bell-style bg=colour167,fg=colour235
+
+set -g status-left "\
+#[fg=colour7, bg=colour241]#{?client_prefix,#[bg=colour167],} ❐ #S \
+#[fg=colour241, bg=colour237]#{?client_prefix,#[fg=colour167],}#{?window_zoomed_flag, 🔍,}"
+
+# #h = short hostname, useful when you keep sessions on several machines.
+set -g status-right "\
+#[fg=colour214, bg=colour237] \
+#[fg=colour223, bg=colour237] #h \
+#[fg=colour246, bg=colour237]  %b %d '%y\
+#[fg=colour109]  %H:%M \
+#[fg=colour248, bg=colour239]"
+
+setw -g window-status-current-format "\
+#[fg=colour237, bg=colour214]\
+#[fg=colour239, bg=colour214] #I* \
+#[fg=colour239, bg=colour214, bold] #W \
+#[fg=colour214, bg=colour237]"
+
+setw -g window-status-format "\
+#[fg=colour237,bg=colour239,noitalics]\
+#[fg=colour223,bg=colour239] #I \
+#[fg=colour223, bg=colour239] #W \
+#[fg=colour239, bg=colour237]"
+
+#############################
+########## Plugins
+#############################
+# Bootstrap tpm first:
+#   git clone https://github.com/tmux-plugins/tpm ~/.tmux/plugins/tpm
+# then reload and press prefix + I to install the rest.
+
+set -g @plugin 'tmux-plugins/tpm'
+set -g @plugin 'tmux-plugins/tmux-resurrect'
+set -g @plugin 'tmux-plugins/tmux-continuum'
+
+# Snapshot pane contents, not just layout.
+set -g @resurrect-capture-pane-contents 'on'
+
+# resurrect defaults to prefix + C-s / C-r, but prefix + C-s is send-prefix
+# here. Move save/restore to S and R.
+set -g @resurrect-save 'S'
+set -g @resurrect-restore 'R'
+
+# Resurrect writes to ~/.local/share/tmux/resurrect by default. On some
+# systems — HPC clusters especially — ~/.local/share is symlinked to node-local
+# /tmp, which a reboot clears. Since surviving a reboot is the entire point of
+# continuum, keep the state somewhere durable. Check with:
+#   readlink -f ~/.local/share
+set -g @resurrect-dir '~/.tmux/resurrect'
+
+# Autosave every 15 min; auto-restore when a fresh tmux server starts.
+# Restores layout, paths and pane contents — NOT running processes.
+set -g @continuum-save-interval '15'
+set -g @continuum-restore 'on'
+
+# keep tpm last; no-op if tpm isn't installed yet
+if-shell "test -f ~/.tmux/plugins/tpm/tpm" "run '~/.tmux/plugins/tpm/tpm'"

@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+# dev — attach to a tmux session by name, creating it if needed.
+#
+#   dev                  list sessions
+#   dev <name>           attach-or-create session <name>, rooted at a matching project dir
+#   dev <name> <dir>     attach-or-create rooted at an explicit dir
+#
+# Configure the search roots with DEV_ROOTS (colon-separated), e.g. in your rc:
+#
+#   export DEV_ROOTS="$HOME/work/worktrees:$HOME/work/projects:$HOME/work"
+#
+# Falls back to sensible defaults if DEV_ROOTS is unset.
+
+set -euo pipefail
+
+DEFAULT_ROOTS="$HOME/worktrees:$HOME/projects:$HOME/src:$HOME/code:$HOME"
+IFS=':' read -r -a ROOTS <<< "${DEV_ROOTS:-$DEFAULT_ROOTS}"
+
+if [[ $# -eq 0 ]]; then
+  if tmux ls >/dev/null 2>&1; then
+    tmux ls
+  else
+    echo "no tmux sessions running"
+  fi
+  exit 0
+fi
+
+name=$1
+dir=${2-}
+
+# Resolve a start directory if one wasn't given explicitly.
+if [[ -z $dir ]]; then
+  for root in "${ROOTS[@]}"; do
+    [[ -n $root ]] || continue
+    if [[ -d "$root/$name" ]]; then
+      dir="$root/$name"
+      break
+    fi
+  done
+fi
+# Fall back to the current directory.
+[[ -n $dir && -d $dir ]] || dir=$PWD
+
+# tmux session names can't contain dots or colons.
+safe=${name//[.:]/-}
+
+if [[ -n ${TMUX-} ]]; then
+  # Already inside tmux: create if missing, then switch rather than nest.
+  tmux has-session -t "=$safe" 2>/dev/null \
+    || tmux new-session -d -s "$safe" -c "$dir"
+  exec tmux switch-client -t "=$safe"
+else
+  exec tmux new-session -A -s "$safe" -c "$dir"
+fi
+
