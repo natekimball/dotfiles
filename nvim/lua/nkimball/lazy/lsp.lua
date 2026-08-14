@@ -14,6 +14,7 @@ return {
     "L3MON4D3/LuaSnip",
     "saadparwaiz1/cmp_luasnip",
     "j-hui/fidget.nvim",
+    "hrsh7th/cmp-omni",
   },
   config = function()
     local cmp_lsp = require("cmp_nvim_lsp")
