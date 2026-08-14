@@ -3,6 +3,7 @@ set -euo pipefail
 
 DOTFILES="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 OS="$(uname -s)"
+SHELL_NAME="$(basename "${SHELL:-bash}")"
 
 link() {
   local src="$1" dst="$2"
@@ -15,10 +16,12 @@ link() {
   echo "linked $dst"
 }
 
+needs() { ! command -v "$1" &>/dev/null; }
+
 # ── Packages ────────────────────────────────────────────────────────────────
 
 if [[ "$OS" == "Darwin" ]]; then
-  if ! command -v brew &>/dev/null; then
+  if needs brew; then
     echo "installing Homebrew..."
     /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
   fi
@@ -26,7 +29,13 @@ if [[ "$OS" == "Darwin" ]]; then
     brew list "$pkg" &>/dev/null || brew install "$pkg"
   done
 else
-  sudo apt-get install -y mosh tmux neovim
+  missing=()
+  for pkg in mosh tmux nvim; do needs "$pkg" && missing+=("$pkg"); done
+  # nvim binary vs package name
+  [[ " ${missing[*]} " == *" nvim "* ]] && missing=("${missing[@]/nvim/neovim}")
+  if [[ ${#missing[@]} -gt 0 ]]; then
+    sudo apt-get install -y "${missing[@]}"
+  fi
   grep -qF 'stty -ixon' ~/.bashrc || echo '[[ $- == *i* ]] && stty -ixon' >> ~/.bashrc
 fi
 
@@ -54,7 +63,10 @@ tmux kill-session -t _install 2>/dev/null || true
 
 # ── Shell ───────────────────────────────────────────────────────────────────
 
-link "$DOTFILES/zsh/zshrc" ~/.zshrc
+if [[ "$SHELL_NAME" == "zsh" ]]; then
+  link "$DOTFILES/zsh/zshrc" ~/.zshrc
+fi
+# On bash/Linux, shell additions (PATH, stty) are handled inline above.
 
 # ── bin ─────────────────────────────────────────────────────────────────────
 
@@ -68,7 +80,7 @@ grep -qF '$HOME/.local/bin' ~/.bashrc 2>/dev/null || \
 mkdir -p ~/.ssh/sockets && chmod 700 ~/.ssh/sockets
 
 echo ""
-echo "Done. Open a new shell (or: source ~/.zshrc) to pick up changes."
+echo "Done. Open a new shell (or: source ~/.bashrc / source ~/.zshrc) to pick up changes."
 if [[ "$OS" != "Darwin" ]]; then
   echo "SSH: add your public key to ~/.ssh/authorized_keys if not already there."
 fi
