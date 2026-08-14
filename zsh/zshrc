@@ -1,2 +1,3 @@
 r() { mosh zgx -- tmux new -A -s "${1:-work}"; }
 export PATH="/Applications/Tailscale.app/Contents/MacOS:$PATH"
+[[ $- == *i* ]] && stty -ixon
