@@ -1,3 +1,9 @@
 r() { mosh zgx -- tmux new -A -s "${1:-work}"; }
 export PATH="/Applications/Tailscale.app/Contents/MacOS:$PATH"
 [[ $- == *i* ]] && stty -ixon
+
+command -v fzf    &>/dev/null && source <(fzf --zsh)
+command -v zoxide &>/dev/null && eval "$(zoxide init zsh)"
+
+# Machine-specific overrides (not tracked in git)
+[[ -f ~/.zshrc.local ]] && source ~/.zshrc.local

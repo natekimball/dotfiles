@@ -64,7 +64,8 @@ return {
         "lua_ls",
         "ruff",
         "rust_analyzer",
-        "basedpyright"
+        "basedpyright",
+        "stylua",
       },
       handlers = {
         function(server_name)

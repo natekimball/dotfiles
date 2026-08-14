@@ -25,18 +25,42 @@ if [[ "$OS" == "Darwin" ]]; then
     echo "installing Homebrew..."
     /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
   fi
-  for pkg in mosh tmux neovim; do
+  for pkg in mosh tmux neovim fzf zoxide lazygit; do
     brew list "$pkg" &>/dev/null || brew install "$pkg"
   done
 else
   missing=()
-  for pkg in mosh tmux nvim; do needs "$pkg" && missing+=("$pkg"); done
+  for pkg in mosh tmux nvim fzf zoxide; do needs "$pkg" && missing+=("$pkg"); done
   # nvim binary vs package name
   [[ " ${missing[*]} " == *" nvim "* ]] && missing=("${missing[@]/nvim/neovim}")
   if [[ ${#missing[@]} -gt 0 ]]; then
     sudo apt-get install -y "${missing[@]}"
   fi
+
+  # lazygit: not in apt, install from GitHub releases into ~/.local/bin
+  if needs lazygit; then
+    echo "installing lazygit..."
+    LG_VERSION=$(curl -s "https://api.github.com/repos/jesseduffield/lazygit/releases/latest" \
+      | grep -Po '"tag_name": "v\K[^"]*')
+    curl -Lo /tmp/lazygit.tar.gz \
+      "https://github.com/jesseduffield/lazygit/releases/latest/download/lazygit_${LG_VERSION}_Linux_x86_64.tar.gz"
+    tar xf /tmp/lazygit.tar.gz -C /tmp lazygit
+    install /tmp/lazygit ~/.local/bin/lazygit
+    rm /tmp/lazygit.tar.gz /tmp/lazygit
+  fi
+
   grep -qF 'stty -ixon' ~/.bashrc || echo '[[ $- == *i* ]] && stty -ixon' >> ~/.bashrc
+
+  # fzf shell integration (Ubuntu ships an older fzf without --bash flag)
+  if ! grep -qF 'fzf' ~/.bashrc; then
+    cat >> ~/.bashrc << 'EOF'
+[[ -f /usr/share/doc/fzf/examples/key-bindings.bash ]] && source /usr/share/doc/fzf/examples/key-bindings.bash
+[[ -f /usr/share/bash-completion/completions/fzf ]] && source /usr/share/bash-completion/completions/fzf
+EOF
+  fi
+
+  grep -qF 'zoxide init' ~/.bashrc || \
+    echo 'command -v zoxide &>/dev/null && eval "$(zoxide init bash)"' >> ~/.bashrc
 fi
 
 # ── Neovim ──────────────────────────────────────────────────────────────────
@@ -66,7 +90,7 @@ tmux kill-session -t _install 2>/dev/null || true
 if [[ "$SHELL_NAME" == "zsh" ]]; then
   link "$DOTFILES/zsh/zshrc" ~/.zshrc
 fi
-# On bash/Linux, shell additions (PATH, stty) are handled inline above.
+# On bash/Linux, shell additions (PATH, stty, fzf, zoxide) are handled inline above.
 
 # ── bin ─────────────────────────────────────────────────────────────────────
 

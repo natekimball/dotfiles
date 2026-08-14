@@ -1,6 +1,10 @@
 return {
   "snacks.nvim",
+  keys = {
+    { "<leader>lg", function() Snacks.lazygit() end, desc = "Lazygit" },
+  },
   opts = {
+    lazygit = { enabled = true },
     styles = {
       -- INFO: show top right of screen
       snacks_image = {
