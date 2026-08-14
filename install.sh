@@ -42,8 +42,9 @@ else
     echo "installing lazygit..."
     LG_VERSION=$(curl -s "https://api.github.com/repos/jesseduffield/lazygit/releases/latest" \
       | grep -Po '"tag_name": "v\K[^"]*')
+    ARCH=$(uname -m | sed 's/aarch64/arm64/')
     curl -Lo /tmp/lazygit.tar.gz \
-      "https://github.com/jesseduffield/lazygit/releases/latest/download/lazygit_${LG_VERSION}_Linux_x86_64.tar.gz"
+      "https://github.com/jesseduffield/lazygit/releases/latest/download/lazygit_${LG_VERSION}_Linux_${ARCH}.tar.gz"
     tar xf /tmp/lazygit.tar.gz -C /tmp lazygit
     install /tmp/lazygit ~/.local/bin/lazygit
     rm /tmp/lazygit.tar.gz /tmp/lazygit
