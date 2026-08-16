@@ -56,6 +56,56 @@ Then open a new shell.
 
 Neovim plugins (lazy.nvim) install automatically on first `nvim` open.
 
+## Reference
+
+### Shell
+
+| Command | What it does |
+|---|---|
+| `r [session]` | mosh into zgx and attach/create tmux session (default: `work`) |
+| `z <name>` | jump to a frequently-used directory (zoxide) |
+| `dev <name>` | attach/create tmux session rooted at a matching project dir |
+| `Ctrl-R` | fuzzy search shell history (fzf) |
+| `Ctrl-T` | fuzzy find files (fzf) |
+
+### tmux (prefix: `Ctrl-S`)
+
+| Key | What it does |
+|---|---|
+| `prefix \|` | split horizontal |
+| `prefix -` | split vertical |
+| `prefix h/j/k/l` | move between panes |
+| `prefix S-Left/Right` or `S-Left/Right` | previous/next window |
+| `prefix S` / `prefix R` | save / restore session (resurrect) |
+| `prefix r` | reload tmux config |
+| `prefix a` | toggle sync input to all panes |
+| `prefix /` | search scrollback |
+| `prefix y` | clear screen and scrollback |
+| `prefix d` | detach |
+
+### Neovim
+
+| Key | What it does |
+|---|---|
+| `-` | open file explorer (oil.nvim) |
+| `<leader>lg` | open lazygit |
+| `<leader>ff` | find files (telescope) |
+| `<leader>fg` | live grep (telescope) |
+| `gd` | go to definition |
+| `gr` | go to references |
+| `gi` | go to implementation |
+| `K` | hover documentation |
+| `<leader>rn` | rename symbol |
+| `<leader>ca` | code action |
+| `[d` / `]d` | previous/next diagnostic |
+| Format on save | lua (stylua), python (ruff), rust (rustfmt) |
+
+### Machine-specific config
+
+Put anything that shouldn't be committed in `~/.zshrc.local` — it's sourced at
+the end of `.zshrc` and is gitignored by convention (add it yourself if you
+clone on a new machine).
+
 ## Keeping machines in sync
 
 ```bash
