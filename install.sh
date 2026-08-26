@@ -5,6 +5,12 @@ DOTFILES="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 OS="$(uname -s)"
 SHELL_NAME="$(basename "${SHELL:-bash}")"
 
+# Pinned so every machine lands on the same Neovim. nvim-treesitter's main
+# branch tracks the latest stable release and its parsers are version-locked
+# to the plugin, so drifting between machines breaks the config.
+NVIM_VERSION="0.12.5"
+TS_CLI_VERSION="0.26.13"
+
 link() {
   local src="$1" dst="$2"
   mkdir -p "$(dirname "$dst")"
@@ -18,6 +24,23 @@ link() {
 
 needs() { ! command -v "$1" &>/dev/null; }
 
+arch_tag() {
+  case "$(uname -m)" in
+    x86_64|amd64)  echo "x86_64" ;;
+    aarch64|arm64) echo "arm64" ;;
+    *) echo "unsupported architecture: $(uname -m)" >&2; return 1 ;;
+  esac
+}
+
+# tree-sitter names its x86 assets "x64" rather than "x86_64"
+ts_arch_tag() {
+  case "$(uname -m)" in
+    x86_64|amd64)  echo "x64" ;;
+    aarch64|arm64) echo "arm64" ;;
+    *) echo "unsupported architecture: $(uname -m)" >&2; return 1 ;;
+  esac
+}
+
 # ── Packages ────────────────────────────────────────────────────────────────
 
 if [[ "$OS" == "Darwin" ]]; then
@@ -25,14 +48,14 @@ if [[ "$OS" == "Darwin" ]]; then
     echo "installing Homebrew..."
     /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
   fi
-  for pkg in mosh tmux neovim fzf zoxide lazygit; do
+  for pkg in mosh tmux fzf zoxide lazygit; do
     brew list "$pkg" &>/dev/null || brew install "$pkg"
   done
 else
   missing=()
-  for pkg in mosh tmux nvim fzf zoxide; do needs "$pkg" && missing+=("$pkg"); done
-  # nvim binary vs package name
-  [[ " ${missing[*]} " == *" nvim "* ]] && missing=("${missing[@]/nvim/neovim}")
+  # neovim is deliberately absent: apt ships 0.9.5 on Ubuntu 24.04, far below
+  # what nvim-treesitter needs. It is installed from the official tarball below.
+  for pkg in mosh tmux fzf zoxide; do needs "$pkg" && missing+=("$pkg"); done
   if [[ ${#missing[@]} -gt 0 ]]; then
     sudo apt-get install -y "${missing[@]}"
   fi
@@ -65,6 +88,75 @@ EOF
 fi
 
 # ── Neovim ──────────────────────────────────────────────────────────────────
+
+# Installed under ~/.local so no step here needs sudo. ~/.local/bin is already
+# on PATH (see the shell section below).
+NVIM_PREFIX="$HOME/.local/nvim"
+
+install_neovim() {
+  local current=""
+  if ! needs nvim; then
+    current="$(nvim --version | head -1 | sed 's/^NVIM v//')"
+  fi
+
+  if [[ "$current" == "$NVIM_VERSION" ]]; then
+    echo "neovim $NVIM_VERSION already installed"
+    return
+  fi
+
+  local os_tag arch tarball
+  arch="$(arch_tag)"
+  [[ "$OS" == "Darwin" ]] && os_tag="macos" || os_tag="linux"
+  tarball="nvim-${os_tag}-${arch}.tar.gz"
+
+  echo "installing neovim $NVIM_VERSION (${tarball})..."
+  curl -fsSL -o /tmp/"$tarball" \
+    "https://github.com/neovim/neovim/releases/download/v${NVIM_VERSION}/${tarball}"
+
+  rm -rf "$NVIM_PREFIX"
+  mkdir -p "$NVIM_PREFIX"
+  tar xzf /tmp/"$tarball" -C "$NVIM_PREFIX" --strip-components=1
+  rm -f /tmp/"$tarball"
+
+  mkdir -p ~/.local/bin
+  ln -sfn "$NVIM_PREFIX/bin/nvim" ~/.local/bin/nvim
+  echo "linked ~/.local/bin/nvim -> $NVIM_PREFIX/bin/nvim"
+
+  # A distro/brew neovim earlier on PATH would shadow this one.
+  local resolved
+  resolved="$(PATH="$HOME/.local/bin:$PATH" command -v nvim)"
+  if [[ "$resolved" != "$HOME/.local/bin/nvim" ]]; then
+    echo "WARNING: another nvim at $resolved may shadow ~/.local/bin/nvim" >&2
+  fi
+}
+
+# nvim-treesitter's main branch requires tree-sitter-cli >= 0.26.1, which is
+# newer than apt provides (0.20.8 on Ubuntu 24.04). Must not come from npm.
+install_tree_sitter() {
+  if ! needs tree-sitter; then
+    local have
+    have="$(tree-sitter --version | awk '{print $2}')"
+    if [[ "$(printf '%s\n' "$TS_CLI_VERSION" "$have" | sort -V | head -1)" == "$TS_CLI_VERSION" ]]; then
+      echo "tree-sitter $have already installed"
+      return
+    fi
+  fi
+
+  local os_tag arch
+  arch="$(ts_arch_tag)"
+  [[ "$OS" == "Darwin" ]] && os_tag="macos" || os_tag="linux"
+
+  echo "installing tree-sitter-cli $TS_CLI_VERSION..."
+  curl -fsSL -o /tmp/tree-sitter.gz \
+    "https://github.com/tree-sitter/tree-sitter/releases/download/v${TS_CLI_VERSION}/tree-sitter-${os_tag}-${arch}.gz"
+  gunzip -f /tmp/tree-sitter.gz
+  mkdir -p ~/.local/bin
+  install /tmp/tree-sitter ~/.local/bin/tree-sitter
+  rm -f /tmp/tree-sitter
+}
+
+install_neovim
+install_tree_sitter
 
 link "$DOTFILES/nvim" ~/.config/nvim
 
