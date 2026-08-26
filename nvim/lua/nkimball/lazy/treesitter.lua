@@ -9,7 +9,11 @@ return {
     ts.setup()
 
     -- installed up front; no-op once the parsers are present
-    ts.install({ "c", "lua", "vim", "vimdoc", "python", "rust" })
+    -- latex/typst/markdown back snacks.image math + document rendering
+    ts.install({
+      "c", "lua", "vim", "vimdoc", "python", "rust",
+      "markdown", "markdown_inline", "latex", "typst",
+    })
 
     -- the main branch ships no `highlight`/`indent` options: both are enabled
     -- per-buffer against Neovim's built-in treesitter runtime.

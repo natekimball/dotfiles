@@ -10,6 +10,8 @@ SHELL_NAME="$(basename "${SHELL:-bash}")"
 # to the plugin, so drifting between machines breaks the config.
 NVIM_VERSION="0.12.5"
 TS_CLI_VERSION="0.26.13"
+TECTONIC_VERSION="0.17.0"
+TYPST_VERSION="0.15.1"
 
 link() {
   local src="$1" dst="$2"
@@ -41,6 +43,21 @@ ts_arch_tag() {
   esac
 }
 
+# rust-style target triple, used by tectonic and typst release archives
+target_triple() {
+  local cpu
+  case "$(uname -m)" in
+    x86_64|amd64)  cpu="x86_64" ;;
+    aarch64|arm64) cpu="aarch64" ;;
+    *) echo "unsupported architecture: $(uname -m)" >&2; return 1 ;;
+  esac
+  if [[ "$OS" == "Darwin" ]]; then
+    echo "${cpu}-apple-darwin"
+  else
+    echo "${cpu}-unknown-linux-musl"
+  fi
+}
+
 # ── Packages ────────────────────────────────────────────────────────────────
 
 if [[ "$OS" == "Darwin" ]]; then
@@ -48,14 +65,18 @@ if [[ "$OS" == "Darwin" ]]; then
     echo "installing Homebrew..."
     /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
   fi
-  for pkg in mosh tmux fzf zoxide lazygit; do
+  for pkg in mosh tmux fzf zoxide lazygit imagemagick ghostscript tectonic typst; do
     brew list "$pkg" &>/dev/null || brew install "$pkg"
   done
 else
   missing=()
   # neovim is deliberately absent: apt ships 0.9.5 on Ubuntu 24.04, far below
   # what nvim-treesitter needs. It is installed from the official tarball below.
-  for pkg in mosh tmux fzf zoxide; do needs "$pkg" && missing+=("$pkg"); done
+  for pkg in mosh tmux fzf zoxide gs; do needs "$pkg" && missing+=("$pkg"); done
+  missing=("${missing[@]/gs/ghostscript}")
+  # Ubuntu 24.04 ships ImageMagick 6, which provides convert/identify but no
+  # "magick" binary. snacks falls back to those, so probe for either.
+  if needs magick && needs convert; then missing+=(imagemagick); fi
   if [[ ${#missing[@]} -gt 0 ]]; then
     sudo apt-get install -y "${missing[@]}"
   fi
@@ -155,8 +176,53 @@ install_tree_sitter() {
   rm -f /tmp/tree-sitter
 }
 
+# snacks.nvim's image module shells out to these. ImageMagick handles every
+# format except PNG, ghostscript backs PDF, tectonic renders LaTeX math and
+# typst renders Typst math. On macOS brew covers all four; on Linux only the
+# first two are packaged, so the renderers come from GitHub releases.
+install_image_tools() {
+  [[ "$OS" == "Darwin" ]] && return 0  # handled by brew above
+
+  local triple
+  triple="$(target_triple)"
+  mkdir -p ~/.local/bin
+
+  if needs tectonic; then
+    echo "installing tectonic $TECTONIC_VERSION..."
+    curl -fsSL -o /tmp/tectonic.tar.gz \
+      "https://github.com/tectonic-typesetting/tectonic/releases/download/tectonic%40${TECTONIC_VERSION}/tectonic-${TECTONIC_VERSION}-${triple}.tar.gz"
+    tar xzf /tmp/tectonic.tar.gz -C /tmp tectonic
+    install /tmp/tectonic ~/.local/bin/tectonic
+    rm -f /tmp/tectonic.tar.gz /tmp/tectonic
+  fi
+
+  if needs typst; then
+    echo "installing typst $TYPST_VERSION..."
+    curl -fsSL -o /tmp/typst.tar.xz \
+      "https://github.com/typst/typst/releases/download/v${TYPST_VERSION}/typst-${triple}.tar.xz"
+    tar xJf /tmp/typst.tar.xz -C /tmp "typst-${triple}/typst"
+    install "/tmp/typst-${triple}/typst" ~/.local/bin/typst
+    rm -rf /tmp/typst.tar.xz "/tmp/typst-${triple}"
+  fi
+}
+
+# mermaid rendering is optional: mmdc only ships via npm and pulls in a
+# headless Chromium, so it is installed only where npm already exists.
+install_mermaid() {
+  if needs mmdc; then
+    if needs npm; then
+      echo "skipping mermaid-cli (no npm); snacks will not render .mmd diagrams"
+    else
+      echo "installing mermaid-cli..."
+      npm install -g @mermaid-js/mermaid-cli
+    fi
+  fi
+}
+
 install_neovim
 install_tree_sitter
+install_image_tools
+install_mermaid
 
 link "$DOTFILES/nvim" ~/.config/nvim
 
