@@ -1,10 +1,19 @@
 return {
   "folke/snacks.nvim",
+  -- snacks must load at startup: the notifier only intercepts vim.notify if
+  -- it is already set up, and the image module hooks filetypes on load. With
+  -- only `keys`, neither ran until <leader>lg was pressed.
+  lazy = false,
+  priority = 1000,
   keys = {
     { "<leader>lg", function() Snacks.lazygit() end, desc = "Lazygit" },
   },
   opts = {
     lazygit = { enabled = true },
+    -- routes vim.notify through snacks so plugin messages (mason installs,
+    -- treesitter parser downloads) show as toasts instead of command-line
+    -- output that forces a "Press ENTER" prompt
+    notifier = { enabled = true },
     styles = {
       -- INFO: show top right of screen
       snacks_image = {
