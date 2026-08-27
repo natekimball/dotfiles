@@ -4,6 +4,20 @@ return {
   lazy = false, -- the main branch does not support lazy-loading
   build = ":TSUpdate",
   config = function()
+    -- nvim-treesitter shells out to the tree-sitter CLI to build parsers.
+    -- Neovim launched without a login shell (a desktop entry, or a tmux
+    -- server predating the PATH change) misses these, and the build fails
+    -- with: Error during "tree-sitter build": ENOENT ... 'tree-sitter'
+    for _, dir in ipairs({
+      vim.fn.expand("~/.local/bin"), -- install.sh puts it here on Linux
+      "/opt/homebrew/bin",           -- brew on Apple silicon
+      "/usr/local/bin",              -- brew on Intel
+    }) do
+      if vim.fn.isdirectory(dir) == 1 and not (":" .. vim.env.PATH .. ":"):find(":" .. dir .. ":", 1, true) then
+        vim.env.PATH = dir .. ":" .. vim.env.PATH
+      end
+    end
+
     local ts = require("nvim-treesitter")
 
     ts.setup()
