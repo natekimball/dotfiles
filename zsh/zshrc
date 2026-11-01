@@ -1,4 +1,15 @@
-r() { mosh zgx -- tmux new -A -s "${1:-work}"; }
+# r [session]: attach/create a tmux session on $R_HOST over mosh (set it in
+# ~/.zshrc.local); with no $R_HOST, use a local tmux session instead.
+r() {
+  local s="${1:-work}"
+  if [[ -z $R_HOST ]]; then
+    tmux new -A -s "$s"
+  elif command -v grok &>/dev/null; then
+    grok wrap mosh "$R_HOST" -- tmux new -A -s "$s"
+  else
+    mosh "$R_HOST" -- tmux new -A -s "$s"
+  fi
+}
 export PATH="/Applications/Tailscale.app/Contents/MacOS:$PATH"
 [[ $- == *i* ]] && stty -ixon
 
@@ -7,3 +18,14 @@ command -v zoxide &>/dev/null && eval "$(zoxide init zsh)"
 
 # Machine-specific overrides (not tracked in git)
 [[ -f ~/.zshrc.local ]] && source ~/.zshrc.local
+
+# >>> grok installer >>>
+export PATH="$HOME/.grok/bin:$PATH"
+fpath=(~/.grok/completions/zsh $fpath)
+autoload -Uz compinit && compinit -C
+# <<< grok installer <<<
+# >>> grok doctor >>>
+# >>> terminal.ssh-wrap >>>
+command -v grok &>/dev/null && alias ssh='grok wrap ssh'
+# <<< terminal.ssh-wrap <<<
+# <<< grok doctor <<<

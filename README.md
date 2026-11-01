@@ -62,7 +62,7 @@ Neovim plugins (lazy.nvim) install automatically on first `nvim` open.
 
 | Command | What it does |
 |---|---|
-| `r [session]` | mosh into zgx and attach/create tmux session (default: `work`) |
+| `r [session]` | attach/create a tmux session (default: `work`) on `$R_HOST` via mosh (set in `~/.zshrc.local`); local tmux if unset |
 | `z <name>` | jump to a frequently-used directory (zoxide) |
 | `dev <name>` | attach/create tmux session rooted at a matching project dir |
 | `Ctrl-R` | fuzzy search shell history (fzf) |
