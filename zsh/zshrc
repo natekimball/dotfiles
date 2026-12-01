@@ -19,6 +19,10 @@ command -v zoxide &>/dev/null && eval "$(zoxide init zsh)"
 # Machine-specific overrides (not tracked in git)
 [[ -f ~/.zshrc.local ]] && source ~/.zshrc.local
 
+export PATH="$HOME/.local/bin:$PATH"
+
+# grok installer must stay above the ssh-wrap block: its `command -v grok`
+# check needs ~/.grok/bin on PATH already
 # >>> grok installer >>>
 export PATH="$HOME/.grok/bin:$PATH"
 fpath=(~/.grok/completions/zsh $fpath)
