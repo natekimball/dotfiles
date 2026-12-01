@@ -5,6 +5,34 @@ return {
   -- only `keys`, neither ran until <leader>lg was pressed.
   lazy = false,
   priority = 1000,
+  init = function()
+    -- inside tmux, snacks' XTVERSION query (\e[>q) is answered by tmux itself,
+    -- so ghostty is never detected and images fall back to a cursor-hover float
+    -- instead of rendering inline. Tell snacks the outer terminal explicitly.
+    if vim.env.TMUX and not vim.env.SNACKS_GHOSTTY then
+      local ok, out = pcall(vim.fn.system, { "tmux", "display-message", "-p", "#{client_termname}" })
+      if ok and out:find("ghostty") then
+        vim.env.SNACKS_GHOSTTY = "1"
+      end
+    end
+  end,
+  config = function(_, opts)
+    require("snacks").setup(opts)
+    -- snacks bug: when the cursor enters a concealed image block, the image is
+    -- hidden by re-rendering its extmarks without virt_text/conceal, but the
+    -- conceal_lines mark covering source lines past the image height is kept.
+    -- Only the first rows plus the cursor line were visible while editing.
+    local placement = require("snacks.image.placement")
+    local render = placement._render
+    placement._render = function(self, extmarks)
+      if self.hidden then
+        for _, e in ipairs(extmarks) do
+          e.conceal_lines = nil
+        end
+      end
+      return render(self, extmarks)
+    end
+  end,
   keys = {
     { "<leader>lg", function() Snacks.lazygit() end, desc = "Lazygit" },
   },
@@ -69,8 +97,9 @@ return {
         ---@param lang string tree-sitter language
         ---@param type snacks.image.Type image type
         conceal = function(lang, type)
-          -- only conceal math expressions
-          return type == "math"
+          -- replace math and mermaid source with the rendered image; the
+          -- source reappears while the cursor is inside the block
+          return type == "math" or type == "chart"
         end,
       },
       img_dirs = { "img", "images", "assets", "static", "public", "media", "attachments" },

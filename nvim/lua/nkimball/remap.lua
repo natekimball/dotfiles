@@ -1,7 +1,7 @@
 local which_key = require("which-key")
 
 which_key.add({
-	{ "<leader>e", vim.cmd.Ex, desc = "Open file explorer" },
+	{ "<leader>e", "<cmd>Oil<CR>", desc = "Open file explorer" },
 	{ "<leader>p", "\"_dP", desc = "Paste without overwrite" },
 	{ "<leader>/", "<Plug>(comment_toggle_linewise_current)", desc = "Toggle comment" },
 	{ "<leader>s", [[:%s/\<<C-r><C-w>\>/<C-r><C-w>/gI<Left><Left><Left>]], desc = "Search and replace word under cursor" },
